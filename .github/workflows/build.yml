@@ -31,15 +31,15 @@ jobs:
 
       - run: flutter build apk --release
 
-      - run: cp build/app/outputs/flutter-apk/app-release.apk DermScan.apk
+      - run: cp build/app/outputs/flutter-apk/app-release.apk SkinSense.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DermScan-apk
-          path: DermScan.apk
+          name: SkinSense-apk
+          path: SkinSense.apk
 
       - name: Attach to GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: DermScan.apk
+          files: SkinSense.apk
