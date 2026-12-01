@@ -2,7 +2,7 @@
 <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:usesCleartextTraffic="true"
-        android:label="Skin Disease Detection"
+        android:label="SkinSense"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
