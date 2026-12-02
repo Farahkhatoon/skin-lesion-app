@@ -13,17 +13,23 @@ import 'package:tflite_flutter/tflite_flutter.dart';
 // ================= EDIT THESE =================
 const appName = 'SkinSense';
 const appTagline = 'A friendly first look at your skin';
-const appVersion = '1.1.0';
+const appVersion = '1.2.0';
 const contactEmail = 'farahkhatoon47@gmail.com';
 const institution = 'Sukkur IBA University';
+const repoUrl = 'https://github.com/Farahkhatoon/skin-lesion-app';
+// Photos: put files in assets/team/ whose file name contains the FIRST name,
+// for example farah.jpg and muskan.jpg (any of jpg/jpeg/png/webp).
 const team = <Map<String, String>>[
-  {'name': 'Farah Khatoon', 'role': 'Partner', 'photo': 'assets/team/farah.jpg'},
-  {'name': 'Muskan', 'role': 'Partner', 'photo': 'assets/team/muskan.jpg'},
+  {'name': 'Farah Khatoon', 'role': 'Partner'},
+  {'name': 'Muskan', 'role': 'Partner'},
 ];
 // ==============================================
 
-const size = 28;        // model input size
-const minSkin = 0.35;   // minimum share of skin-coloured pixels (lower it if real skin is rejected)
+const size = 28; // model input size
+const minSkin = 0.35; // rough colour filter: minimum share of skin-coloured pixels
+const healthyIdx = 4; // index of 'Healthy skin' in the model output
+const healthyGate = 0.5; // if the model puts this much on 'Healthy skin' we show "no clear pattern"
+const noPattern = 'No clear lesion pattern';
 
 const classes = [
   'Actinic keratoses', 'Basal cell carcinoma', 'Benign keratosis-like lesions',
@@ -35,7 +41,6 @@ const desc = {
   'Basal cell carcinoma': 'Most common type of skin cancer. Please consult a dermatologist for evaluation.',
   'Benign keratosis-like lesions': 'Usually harmless. Consult if concerned about appearance or growth.',
   'Dermatofibroma': 'Common benign skin growth, usually firm and slightly raised.',
-  'Healthy skin': 'No visible lesion detected. Continue regular skin checks and sun protection.',
   'Vascular lesions': 'Usually benign. Consult if bleeding or rapidly changing.',
   'Melanocytic nevi': 'Commonly known as moles. Generally harmless; monitor for changes.',
   'Melanoma': 'A serious form of skin cancer. Please consult a dermatologist as soon as possible.',
@@ -46,7 +51,6 @@ const severity = {
   'Basal cell carcinoma': 'Medium-High',
   'Benign keratosis-like lesions': 'Low',
   'Dermatofibroma': 'Low',
-  'Healthy skin': 'None',
   'Vascular lesions': 'Low',
   'Melanocytic nevi': 'Low',
   'Melanoma': 'High',
@@ -65,7 +69,16 @@ Color sevColor(String s) {
   }
 }
 
+int bestIndex(List<double> p) {
+  var best = 0;
+  for (var i = 1; i < p.length; i++) {
+    if (p[i] > p[best]) best = i;
+  }
+  return best;
+}
+
 /// Share of pixels whose colour falls in a typical skin range (YCbCr rule).
+/// This is only a rough filter: wood or beige walls can also pass it.
 double skinRatio(img.Image im) {
   var skin = 0;
   for (var y = 0; y < im.height; y++) {
@@ -165,7 +178,29 @@ class CropPage extends StatefulWidget {
 
 class _CropPageState extends State<CropPage> {
   final _key = GlobalKey();
+  final _tc = TransformationController();
+  Size? _imgSize;
+  bool _centered = false;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSize();
+  }
+
+  @override
+  void dispose() {
+    _tc.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSize() async {
+    final bytes = await widget.file.readAsBytes();
+    final im = await decodeImageFromList(bytes);
+    if (!mounted) return;
+    setState(() => _imgSize = Size(im.width.toDouble(), im.height.toDouble()));
+  }
 
   Future<void> _done() async {
     setState(() => _busy = true);
@@ -178,7 +213,31 @@ class _CropPageState extends State<CropPage> {
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width - 32;
+    final v = MediaQuery.of(context).size.width - 32;
+    Widget viewer;
+    if (_imgSize == null) {
+      viewer = const Center(child: CircularProgressIndicator());
+    } else {
+      final a = _imgSize!.width / _imgSize!.height;
+      final cw = a >= 1 ? v * a : v;
+      final ch = a >= 1 ? v : v / a;
+      if (!_centered) {
+        _centered = true;
+        _tc.value = Matrix4.translationValues(-(cw - v) / 2, -(ch - v) / 2, 0);
+      }
+      viewer = InteractiveViewer(
+        transformationController: _tc,
+        constrained: false,
+        minScale: 1,
+        maxScale: 8,
+        boundaryMargin: EdgeInsets.zero,
+        child: SizedBox(
+          width: cw,
+          height: ch,
+          child: Image.file(widget.file, fit: BoxFit.fill),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Frame the lesion')),
       body: SafeArea(
@@ -186,31 +245,24 @@ class _CropPageState extends State<CropPage> {
           padding: const EdgeInsets.all(16),
           child: Column(children: [
             const Text(
-                'Pinch to zoom and drag the photo until the lesion fills the square. '
-                'Keep it sharp and well lit.',
+                'Drag and pinch-zoom until the lesion fills the square. '
+                'Keep it sharp, close-up and well lit.',
                 textAlign: TextAlign.center),
             const SizedBox(height: 16),
             SizedBox(
-              width: w,
-              height: w,
+              width: v,
+              height: v,
               child: Stack(children: [
                 RepaintBoundary(
                   key: _key,
                   child: Container(
                     color: Colors.black,
-                    width: w,
-                    height: w,
-                    child: ClipRect(
-                      child: InteractiveViewer(
-                        minScale: 1,
-                        maxScale: 8,
-                        boundaryMargin: const EdgeInsets.all(double.infinity),
-                        child: Image.file(widget.file, fit: BoxFit.contain, width: w, height: w),
-                      ),
-                    ),
+                    width: v,
+                    height: v,
+                    child: ClipRect(child: viewer),
                   ),
                 ),
-                IgnorePointer(child: CustomPaint(size: Size(w, w), painter: _FramePainter())),
+                IgnorePointer(child: CustomPaint(size: Size(v, v), painter: _FramePainter())),
               ]),
             ),
             const Spacer(),
@@ -221,10 +273,11 @@ class _CropPageState extends State<CropPage> {
               const SizedBox(width: 12),
               Expanded(
                   child: FilledButton(
-                      onPressed: _busy ? null : _done,
+                      onPressed: (_busy || _imgSize == null) ? null : _done,
                       child: _busy
                           ? const SizedBox(
-                              height: 20, width: 20,
+                              height: 20,
+                              width: 20,
                               child: CircularProgressIndicator(strokeWidth: 2))
                           : const Text('Analyze'))),
             ]),
@@ -268,8 +321,9 @@ class ScanPage extends StatefulWidget {
 class _ScanPageState extends State<ScanPage> {
   Interpreter? _interp;
   Uint8List? _crop;
-  List<double>? _probs;
+  List<double>? _probs; // normalised over the 7 lesion classes
   bool _noSkin = false;
+  bool _noPattern = false;
   bool _busy = false;
   String? _error;
 
@@ -292,6 +346,7 @@ class _ScanPageState extends State<ScanPage> {
       _crop = bytes;
       _probs = null;
       _noSkin = false;
+      _noPattern = false;
       _error = null;
       _busy = true;
     });
@@ -315,12 +370,21 @@ class _ScanPageState extends State<ScanPage> {
       final output = [List.filled(classes.length, 0.0)];
       _interp!.run(input, output);
       final probs = output[0];
-      var best = 0;
-      for (var i = 1; i < probs.length; i++) {
-        if (probs[i] > probs[best]) best = i;
+      final pHealthy = probs[healthyIdx];
+      if (pHealthy >= healthyGate) {
+        // The model saw an ordinary-looking photo, not a lesion pattern.
+        // We do NOT call this "healthy": the model cannot prove that.
+        setState(() => _noPattern = true);
+        await widget.onResult(noPattern, 0);
+      } else {
+        final rest = 1 - pHealthy;
+        final norm = [
+          for (var i = 0; i < probs.length; i++) i == healthyIdx ? 0.0 : probs[i] / rest
+        ];
+        setState(() => _probs = norm);
+        final best = bestIndex(norm);
+        await widget.onResult(classes[best], norm[best]);
       }
-      setState(() => _probs = probs);
-      await widget.onResult(classes[best], probs[best]);
     } catch (e) {
       setState(() => _error = 'Prediction failed: $e');
     }
@@ -334,7 +398,7 @@ class _ScanPageState extends State<ScanPage> {
         title: const Text('Tips for a good photo'),
         content: const Text(
             '• Use bright, even light (avoid flash glare)\n'
-            '• Hold the camera steady, 10-15 cm away\n'
+            '• Take a sharp close-up, 5-10 cm away\n'
             '• Zoom the frame so the lesion fills the square\n'
             '• Photograph bare skin only, no clothes or background\n'
             '• Do not use filters or edit the photo\n'
@@ -346,32 +410,36 @@ class _ScanPageState extends State<ScanPage> {
     );
   }
 
-  Widget _noSkinCard() {
+  Widget _infoCard(IconData icon, Color color, String title, String body) {
     return Card(
       elevation: 0,
-      color: Colors.orange.withValues(alpha: 0.12),
+      color: color.withValues(alpha: 0.10),
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: Colors.orange.withValues(alpha: 0.5))),
-      child: const Padding(
-        padding: EdgeInsets.all(16),
-        child: Row(children: [
-          Icon(Icons.search_off, color: Colors.orange, size: 32),
-          SizedBox(width: 12),
+          side: BorderSide(color: color.withValues(alpha: 0.5))),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: color, size: 32),
+          const SizedBox(width: 12),
           Expanded(
-              child: Text(
-                  'No skin detected in the frame.\nMove closer, fill the square with the '
-                  'skin lesion, and try again.')),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text(body),
+          ])),
         ]),
       ),
     );
   }
 
-  Widget _result(List<double> p, int best) {
+  Widget _result(List<double> p) {
+    final best = bestIndex(p);
     final label = classes[best];
     final conf = p[best];
     final color = sevColor(severity[label]!);
-    final order = List.generate(p.length, (i) => i)..sort((a, b) => p[b].compareTo(p[a]));
+    final order = [for (var i = 0; i < p.length; i++) if (i != healthyIdx) i]
+      ..sort((a, b) => p[b].compareTo(p[a]));
     return Card(
       elevation: 0,
       color: Color.alphaBlend(color.withValues(alpha: 0.10), Colors.white),
@@ -381,6 +449,8 @@ class _ScanPageState extends State<ScanPage> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Closest lesion category',
+              style: TextStyle(color: Colors.grey, fontSize: 12)),
           Row(children: [
             Expanded(
                 child: Text(label,
@@ -402,10 +472,11 @@ class _ScanPageState extends State<ScanPage> {
           const SizedBox(height: 8),
           const Text(
               'The score shows how sure the model is, not whether it is correct. '
-              'Even a very high score can be wrong.',
+              'Even a very high score can be wrong. This is not a diagnosis.',
               style: TextStyle(color: Colors.grey, fontSize: 12)),
           const Divider(height: 24),
-          const Text('All scores', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('Scores for the 7 lesion categories',
+              style: TextStyle(fontWeight: FontWeight.bold)),
           for (final i in order) ...[
             const SizedBox(height: 6),
             Text('${classes[i]}  ${(p[i] * 100).toStringAsFixed(1)}%',
@@ -421,12 +492,6 @@ class _ScanPageState extends State<ScanPage> {
   @override
   Widget build(BuildContext context) {
     final p = _probs;
-    var best = 0;
-    if (p != null) {
-      for (var i = 1; i < p.length; i++) {
-        if (p[i] > p[best]) best = i;
-      }
-    }
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -470,8 +535,19 @@ class _ScanPageState extends State<ScanPage> {
             label: const Text('Tips for a good photo')),
         if (_busy) const Center(child: CircularProgressIndicator()),
         if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
-        if (_noSkin) _noSkinCard(),
-        if (p != null) _result(p, best),
+        if (_noSkin)
+          _infoCard(Icons.search_off, Colors.orange, 'No skin detected in the frame',
+              'Move closer, fill the square with the skin lesion, and try again.'),
+        if (_noPattern)
+          _infoCard(
+              Icons.help_outline,
+              Colors.blueGrey,
+              noPattern,
+              'The model did not recognise a lesion pattern it was trained on, so it will '
+                  'not name a category. This is NOT a confirmation that your skin is healthy. '
+                  'Try a sharper close-up with the lesion filling the square. If a spot is new, '
+                  'changing, bleeding or worrying you, please see a dermatologist.'),
+        if (p != null) _result(p),
         const SizedBox(height: 16),
         const Text(
             'For educational use only. Not a medical diagnosis. Please consult a qualified dermatologist.',
@@ -508,16 +584,19 @@ class HistoryPage extends StatelessWidget {
                 itemBuilder: (_, i) {
                   final it = items[i];
                   final label = it['label'] as String;
+                  final isNone = label == noPattern || label == 'Healthy skin';
                   final t = DateTime.parse(it['time'] as String);
                   final conf = (it['conf'] as num) * 100;
+                  final when = '${t.day}/${t.month}/${t.year} '
+                      '${t.hour}:${t.minute.toString().padLeft(2, '0')}';
                   return ListTile(
                     leading: CircleAvatar(
-                        backgroundColor: sevColor(severity[label] ?? 'Low'),
-                        child: const Icon(Icons.healing, color: Colors.white)),
-                    title: Text(label),
-                    subtitle: Text(
-                        'Score ${conf.toStringAsFixed(1)}%  •  ${t.day}/${t.month}/${t.year} '
-                        '${t.hour}:${t.minute.toString().padLeft(2, '0')}'),
+                        backgroundColor:
+                            isNone ? Colors.blueGrey : sevColor(severity[label] ?? 'Low'),
+                        child: Icon(isNone ? Icons.help_outline : Icons.healing,
+                            color: Colors.white)),
+                    title: Text(label == 'Healthy skin' ? noPattern : label),
+                    subtitle: Text(isNone ? when : 'Score ${conf.toStringAsFixed(1)}%  •  $when'),
                   );
                 },
               ),
@@ -527,23 +606,55 @@ class HistoryPage extends StatelessWidget {
 }
 
 // ---------------- About screen ----------------
-class TeamTile extends StatelessWidget {
-  final String name, role, photo;
-  const TeamTile({super.key, required this.name, required this.role, required this.photo});
+class TeamTile extends StatefulWidget {
+  final String name, role;
+  const TeamTile({super.key, required this.name, required this.role});
+  @override
+  State<TeamTile> createState() => _TeamTileState();
+}
+
+class _TeamTileState extends State<TeamTile> {
+  String? _path;
+
+  @override
+  void initState() {
+    super.initState();
+    _find();
+  }
+
+  // Looks inside the app's asset list for a picture in a "team" folder whose
+  // name contains this person's first name, so exact file names do not matter.
+  Future<void> _find() async {
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      final key = widget.name.split(' ').first.toLowerCase();
+      final ext = RegExp(r'\.(jpg|jpeg|png|webp)$');
+      for (final a in manifest.listAssets()) {
+        final low = a.toLowerCase();
+        if (low.contains('/team') && low.contains(key) && ext.hasMatch(low)) {
+          if (mounted) setState(() => _path = a);
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
+    final fallback = CircleAvatar(
+        radius: 28, child: Text(widget.name[0], style: const TextStyle(fontSize: 22)));
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: ClipOval(
-        child: Image.asset(photo,
-            width: 56,
-            height: 56,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stack) => CircleAvatar(
-                radius: 28, child: Text(name[0], style: const TextStyle(fontSize: 22)))),
-      ),
-      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(role),
+      leading: _path == null
+          ? fallback
+          : ClipOval(
+              child: Image.asset(_path!,
+                  width: 56,
+                  height: 56,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stack) => fallback)),
+      title: Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(widget.role),
     );
   }
 }
@@ -569,6 +680,21 @@ class AboutPage extends StatelessWidget {
         subtitle: Text(text),
       );
 
+  Widget _copyTile(BuildContext context, IconData icon, String value, String hint) => Card(
+        elevation: 0,
+        color: const Color(0xFFF1F6FC),
+        child: ListTile(
+          leading: Icon(icon),
+          title: Text(value),
+          subtitle: Text(hint),
+          onTap: () {
+            Clipboard.setData(ClipboardData(text: value));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('Copied')));
+          },
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return ListView(padding: const EdgeInsets.all(20), children: [
@@ -591,8 +717,8 @@ class AboutPage extends StatelessWidget {
           'Our mission',
           const Text(
               '$appName gives people a quick, educational first look at a skin lesion. '
-              'Frame a photo of the lesion and the app shows which of 8 skin categories it '
-              'most resembles, with simple information about each one.')),
+              'Frame a close-up photo of the lesion and the app shows which of 7 lesion '
+              'categories it most resembles, with simple information about each one.')),
       _section(
           'How it works',
           Column(children: [
@@ -601,13 +727,13 @@ class AboutPage extends StatelessWidget {
             _step(Icons.memory, 'Analyze on your phone',
                 'A compact neural network (TensorFlow Lite) runs entirely on your device.'),
             _step(Icons.fact_check, 'Read the result',
-                'See the closest category, a risk note and simple advice.'),
+                'See the closest category, a risk note and simple advice. If no lesion '
+                'pattern is recognised, the app says so instead of guessing.'),
           ])),
       _section(
           'Our team',
           Column(children: [
-            for (final m in team)
-              TeamTile(name: m['name']!, role: m['role']!, photo: m['photo']!),
+            for (final m in team) TeamTile(name: m['name']!, role: m['role']!),
             const Align(
                 alignment: Alignment.centerLeft,
                 child: Text('Developed at $institution',
@@ -615,20 +741,11 @@ class AboutPage extends StatelessWidget {
           ])),
       _section(
           'Contact us',
-          Card(
-            elevation: 0,
-            color: const Color(0xFFF1F6FC),
-            child: ListTile(
-              leading: const Icon(Icons.email_outlined),
-              title: const Text(contactEmail),
-              subtitle: const Text('Questions, feedback or collaboration? Tap to copy our email.'),
-              onTap: () {
-                Clipboard.setData(const ClipboardData(text: contactEmail));
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Email address copied')));
-              },
-            ),
-          )),
+          Column(children: [
+            _copyTile(context, Icons.email_outlined, contactEmail,
+                'Questions, feedback or collaboration? Tap to copy our email.'),
+            _copyTile(context, Icons.code, repoUrl, 'Source code on GitHub. Tap to copy the link.'),
+          ])),
       _section(
           'Privacy',
           const Text(
@@ -638,9 +755,10 @@ class AboutPage extends StatelessWidget {
       _section(
           'Model and limitations',
           const Text(
-              'The model is a small CNN with 28x28 input and 8 classes, converted to '
-              'TensorFlow Lite. It was trained on dermoscopy images, so results on ordinary '
-              'phone photos can be wrong, and a high score is not proof of a diagnosis.')),
+              'The model is a small CNN with 28x28 input, converted to TensorFlow Lite. It was '
+              'trained on dermoscopy images, so results on ordinary phone photos are often '
+              'unreliable. The model has no way to prove that skin is healthy, so the app never '
+              'says so. A high score is not proof of a diagnosis.')),
       _section(
           'Acknowledgements',
           const Text(
