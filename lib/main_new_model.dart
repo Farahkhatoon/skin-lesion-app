@@ -13,7 +13,9 @@ import 'package:tflite_flutter/tflite_flutter.dart';
 // ================= EDIT THESE =================
 const appName = 'SkinSense';
 const appTagline = 'A friendly first look at your skin';
-const appVersion = '1.2.0';
+const appVersion = '1.3.0';
+// MobileNetV2 Architecture used
+const modelName = 'MobileNetV2';
 const contactEmail = 'farahkhatoon47@gmail.com';
 const institution = 'Sukkur IBA University';
 const repoUrl = 'https://github.com/Farahkhatoon/skin-lesion-app';
@@ -25,15 +27,15 @@ const team = <Map<String, String>>[
 ];
 // ==============================================
 
-const size = 28; // model input size
+const size = 128; // model input size (128 x 128 pixels)
 const minSkin = 0.35; // rough colour filter: minimum share of skin-coloured pixels
-const healthyIdx = 4; // index of 'Healthy skin' in the model output
-const healthyGate = 0.5; // if the model puts this much on 'Healthy skin' we show "no clear pattern"
+const minConfidence = 0.5; // below this top score we show "no clear pattern" instead of guessing
 const noPattern = 'No clear lesion pattern';
 
+// Same order as CLASSES in the training notebook (akiec, bcc, bkl, df, mel, nv, vasc).
 const classes = [
   'Actinic keratoses', 'Basal cell carcinoma', 'Benign keratosis-like lesions',
-  'Dermatofibroma', 'Healthy skin', 'Vascular lesions', 'Melanocytic nevi', 'Melanoma',
+  'Dermatofibroma', 'Melanoma', 'Melanocytic nevi', 'Vascular lesions',
 ];
 
 const desc = {
@@ -321,7 +323,7 @@ class ScanPage extends StatefulWidget {
 class _ScanPageState extends State<ScanPage> {
   Interpreter? _interp;
   Uint8List? _crop;
-  List<double>? _probs; // normalised over the 7 lesion classes
+  List<double>? _probs; // scores for the 7 lesion classes
   bool _noSkin = false;
   bool _noPattern = false;
   bool _busy = false;
@@ -353,7 +355,7 @@ class _ScanPageState extends State<ScanPage> {
     try {
       final decoded = img.decodeImage(bytes)!;
       final r = img.copyResize(decoded,
-          width: size, height: size, interpolation: img.Interpolation.linear);
+          width: size, height: size, interpolation: img.Interpolation.average);
       if (skinRatio(r) < minSkin) {
         setState(() {
           _noSkin = true;
@@ -370,20 +372,15 @@ class _ScanPageState extends State<ScanPage> {
       final output = [List.filled(classes.length, 0.0)];
       _interp!.run(input, output);
       final probs = output[0];
-      final pHealthy = probs[healthyIdx];
-      if (pHealthy >= healthyGate) {
-        // The model saw an ordinary-looking photo, not a lesion pattern.
-        // We do NOT call this "healthy": the model cannot prove that.
+      final best = bestIndex(probs);
+      if (probs[best] < minConfidence) {
+        // The model is not sure about any category: say so instead of guessing.
+        // This is NOT a statement that the skin is healthy.
         setState(() => _noPattern = true);
         await widget.onResult(noPattern, 0);
       } else {
-        final rest = 1 - pHealthy;
-        final norm = [
-          for (var i = 0; i < probs.length; i++) i == healthyIdx ? 0.0 : probs[i] / rest
-        ];
-        setState(() => _probs = norm);
-        final best = bestIndex(norm);
-        await widget.onResult(classes[best], norm[best]);
+        setState(() => _probs = List<double>.from(probs));
+        await widget.onResult(classes[best], probs[best]);
       }
     } catch (e) {
       setState(() => _error = 'Prediction failed: $e');
@@ -438,7 +435,7 @@ class _ScanPageState extends State<ScanPage> {
     final label = classes[best];
     final conf = p[best];
     final color = sevColor(severity[label]!);
-    final order = [for (var i = 0; i < p.length; i++) if (i != healthyIdx) i]
+    final order = List<int>.generate(p.length, (i) => i)
       ..sort((a, b) => p[b].compareTo(p[a]));
     return Card(
       elevation: 0,
@@ -543,8 +540,8 @@ class _ScanPageState extends State<ScanPage> {
               Icons.help_outline,
               Colors.blueGrey,
               noPattern,
-              'The model did not recognise a lesion pattern it was trained on, so it will '
-                  'not name a category. This is NOT a confirmation that your skin is healthy. '
+              'The model is not confident about any of its 7 lesion categories, so it will '
+                  'not name one. This is NOT a confirmation that your skin is healthy. '
                   'Try a sharper close-up with the lesion filling the square. If a spot is new, '
                   'changing, bleeding or worrying you, please see a dermatologist.'),
         if (p != null) _result(p),
@@ -755,15 +752,18 @@ class AboutPage extends StatelessWidget {
       _section(
           'Model and limitations',
           const Text(
-              'The model is a small CNN with 28x28 input, converted to TensorFlow Lite. It was '
-              'trained on dermoscopy images, so results on ordinary phone photos are often '
-              'unreliable. The model has no way to prove that skin is healthy, so the app never '
-              'says so. A high score is not proof of a diagnosis.')),
+              'The model is a $modelName with 128x128 input, trained by our team on the HAM10000 '
+              'dermoscopy dataset (7 lesion categories) and converted to TensorFlow Lite. '
+              'Dermoscopy close-ups look different from ordinary phone photos, and conditions '
+              'outside the 7 categories (for example acne or freckles) can still receive a '
+              'confident but wrong answer. The app never says that skin is healthy. A high score '
+              'is not proof of a diagnosis.')),
       _section(
           'Acknowledgements',
           const Text(
-              'Base model: open-source DermScan-AI project by hyk4ll, converted to TensorFlow '
-              'Lite and integrated into this app by our team. Dataset: HAM10000 / ISIC.')),
+              'Dataset: HAM10000 (Tschandl, Rosendahl and Kittler, 2018). Our first prototype '
+              'used the open-source DermScan-AI model by hyk4ll; this version uses a model '
+              'trained by our team. Built with TensorFlow/Keras and Flutter.')),
       const SizedBox(height: 22),
       Card(
         elevation: 0,
