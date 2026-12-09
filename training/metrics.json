@@ -1,0 +1,327 @@
+{
+  "tensorflow": "2.21.0",
+  "quick_mode": false,
+  "image_size": 128,
+  "classes": [
+    "akiec",
+    "bcc",
+    "bkl",
+    "df",
+    "mel",
+    "nv",
+    "vasc"
+  ],
+  "display_names": [
+    "Actinic keratoses",
+    "Basal cell carcinoma",
+    "Benign keratosis-like lesions",
+    "Dermatofibroma",
+    "Melanoma",
+    "Melanocytic nevi",
+    "Vascular lesions"
+  ],
+  "dataset": {
+    "name": "HAM10000",
+    "total_images": 10015,
+    "class_counts": {
+      "akiec": 327,
+      "bcc": 514,
+      "bkl": 1099,
+      "df": 115,
+      "mel": 1113,
+      "nv": 6705,
+      "vasc": 142
+    },
+    "split": "by lesion_id (no lesion appears in two splits)",
+    "train": 6959,
+    "val": 1529,
+    "test": 1527,
+    "test_class_counts": {
+      "akiec": 48,
+      "bcc": 66,
+      "bkl": 172,
+      "df": 10,
+      "mel": 186,
+      "nv": 1016,
+      "vasc": 29
+    }
+  },
+  "class_weights": {
+    "akiec": 4.4781209781209785,
+    "bcc": 2.848546868604175,
+    "bkl": 1.2910946196660482,
+    "df": 10.805900621118013,
+    "mel": 1.289420048174912,
+    "nv": 0.21324385610099897,
+    "vasc": 10.689708141321045
+  },
+  "baselines": {
+    "logistic_regression_32x32": {
+      "accuracy": 0.5206286836935167,
+      "macro_f1": 0.3081720030660694,
+      "balanced_accuracy": 0.3830454200073392,
+      "per_class": {
+        "akiec": {
+          "precision": 0.10975609756097561,
+          "recall": 0.1875,
+          "f1-score": 0.13846153846153847,
+          "support": 48.0
+        },
+        "bcc": {
+          "precision": 0.24647887323943662,
+          "recall": 0.5303030303030303,
+          "f1-score": 0.33653846153846156,
+          "support": 66.0
+        },
+        "bkl": {
+          "precision": 0.2905982905982906,
+          "recall": 0.3953488372093023,
+          "f1-score": 0.33497536945812806,
+          "support": 172.0
+        },
+        "df": {
+          "precision": 0.025974025974025976,
+          "recall": 0.2,
+          "f1-score": 0.04597701149425287,
+          "support": 10.0
+        },
+        "mel": {
+          "precision": 0.25951557093425603,
+          "recall": 0.4032258064516129,
+          "f1-score": 0.3157894736842105,
+          "support": 186.0
+        },
+        "nv": {
+          "precision": 0.9139784946236559,
+          "recall": 0.5856299212598425,
+          "f1-score": 0.7138572285542891,
+          "support": 1016.0
+        },
+        "vasc": {
+          "precision": 0.21153846153846154,
+          "recall": 0.3793103448275862,
+          "f1-score": 0.2716049382716049,
+          "support": 29.0
+        }
+      }
+    },
+    "always_majority_class": {
+      "accuracy": 0.6653569089718402,
+      "macro_f1": 0.11415089039941576,
+      "balanced_accuracy": 0.14285714285714285,
+      "per_class": {
+        "akiec": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 48.0
+        },
+        "bcc": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 66.0
+        },
+        "bkl": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 172.0
+        },
+        "df": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 10.0
+        },
+        "mel": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 186.0
+        },
+        "nv": {
+          "precision": 0.6653569089718402,
+          "recall": 1.0,
+          "f1-score": 0.7990562327959103,
+          "support": 1016.0
+        },
+        "vasc": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 29.0
+        }
+      }
+    },
+    "majority_class": "nv"
+  },
+  "models": {
+    "cnn": {
+      "params": 2488519,
+      "val_macro_f1": 0.07139218997376318,
+      "test": {
+        "accuracy": 0.23313686967910938,
+        "macro_f1": 0.0791867770717982,
+        "balanced_accuracy": 0.19434289463817023,
+        "per_class": {
+          "akiec": {
+            "precision": 0.3333333333333333,
+            "recall": 0.020833333333333332,
+            "f1-score": 0.0392156862745098,
+            "support": 48.0
+          },
+          "bcc": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 66.0
+          },
+          "bkl": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 172.0
+          },
+          "df": {
+            "precision": 0.008703220191470844,
+            "recall": 1.0,
+            "f1-score": 0.01725625539257981,
+            "support": 10.0
+          },
+          "mel": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 186.0
+          },
+          "nv": {
+            "precision": 0.9324324324324325,
+            "recall": 0.3395669291338583,
+            "f1-score": 0.49783549783549785,
+            "support": 1016.0
+          },
+          "vasc": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 29.0
+          }
+        }
+      }
+    },
+    "mobilenetv2": {
+      "params": 2266951,
+      "val_macro_f1": 0.5253851989576217,
+      "test": {
+        "accuracy": 0.6470203012442698,
+        "macro_f1": 0.5094617816366048,
+        "balanced_accuracy": 0.6723694402408992,
+        "per_class": {
+          "akiec": {
+            "precision": 0.3493975903614458,
+            "recall": 0.6041666666666666,
+            "f1-score": 0.44274809160305345,
+            "support": 48.0
+          },
+          "bcc": {
+            "precision": 0.38016528925619836,
+            "recall": 0.696969696969697,
+            "f1-score": 0.4919786096256685,
+            "support": 66.0
+          },
+          "bkl": {
+            "precision": 0.42066420664206644,
+            "recall": 0.6627906976744186,
+            "f1-score": 0.5146726862302483,
+            "support": 172.0
+          },
+          "df": {
+            "precision": 0.1,
+            "recall": 0.8,
+            "f1-score": 0.17777777777777778,
+            "support": 10.0
+          },
+          "mel": {
+            "precision": 0.3904761904761905,
+            "recall": 0.44086021505376344,
+            "f1-score": 0.41414141414141414,
+            "support": 186.0
+          },
+          "nv": {
+            "precision": 0.9435261707988981,
+            "recall": 0.6742125984251969,
+            "f1-score": 0.7864523536165328,
+            "support": 1016.0
+          },
+          "vasc": {
+            "precision": 0.6666666666666666,
+            "recall": 0.8275862068965517,
+            "f1-score": 0.7384615384615385,
+            "support": 29.0
+          }
+        }
+      }
+    }
+  },
+  "training": {
+    "cnn_epochs": 12,
+    "cnn_minutes": 2.2,
+    "mobilenetv2_epochs": 25,
+    "mobilenetv2_minutes": 4.5
+  },
+  "selected_model": "mobilenetv2",
+  "tflite": {
+    "size_mb": 8.92,
+    "test": {
+      "accuracy": 0.6470203012442698,
+      "macro_f1": 0.5094617816366048,
+      "balanced_accuracy": 0.6723694402408992,
+      "per_class": {
+        "akiec": {
+          "precision": 0.3493975903614458,
+          "recall": 0.6041666666666666,
+          "f1-score": 0.44274809160305345,
+          "support": 48.0
+        },
+        "bcc": {
+          "precision": 0.38016528925619836,
+          "recall": 0.696969696969697,
+          "f1-score": 0.4919786096256685,
+          "support": 66.0
+        },
+        "bkl": {
+          "precision": 0.42066420664206644,
+          "recall": 0.6627906976744186,
+          "f1-score": 0.5146726862302483,
+          "support": 172.0
+        },
+        "df": {
+          "precision": 0.1,
+          "recall": 0.8,
+          "f1-score": 0.17777777777777778,
+          "support": 10.0
+        },
+        "mel": {
+          "precision": 0.3904761904761905,
+          "recall": 0.44086021505376344,
+          "f1-score": 0.41414141414141414,
+          "support": 186.0
+        },
+        "nv": {
+          "precision": 0.9435261707988981,
+          "recall": 0.6742125984251969,
+          "f1-score": 0.7864523536165328,
+          "support": 1016.0
+        },
+        "vasc": {
+          "precision": 0.6666666666666666,
+          "recall": 0.8275862068965517,
+          "f1-score": 0.7384615384615385,
+          "support": 29.0
+        }
+      }
+    },
+    "max_abs_diff_vs_keras": 3.0040740966796875e-05
+  }
+}
